@@ -102,8 +102,7 @@ func fixURL(link string) string {
 	return "https://www.rozetki-online.ru/" + link
 }
 
-func parseLinks(url string, linksChan chan<- string, wg *sync.WaitGroup) {
-	defer wg.Done()
+func parseLinks(url string, linksChan chan<- string) {
 
 	resp, err := http.Get(url)
 	if err != nil {
@@ -143,7 +142,7 @@ func Run() {
 	var seenLinks sync.Map
 	var wg sync.WaitGroup
 
-	os.Mkdir("results", 0755)
+	_ = os.Mkdir("results", 0755)
 
 	numWorkers := 5
 	for i := 0; i < numWorkers; i++ {
@@ -157,15 +156,17 @@ func Run() {
 					handlerProduct(link)
 					fmt.Printf("Worker %d обработал товар %s\n", id, link)
 				} else if strings.Contains(link, "collection") {
-					wg.Add(1)
-					go parseLinks(link, linksChan, &wg)
+					wg.Go(func() {
+						parseLinks(link, linksChan)
+					})
 				}
 			}
 		}(i)
 	}
 
-	wg.Add(1)
-	go parseLinks(baseURL, linksChan, &wg)
+	wg.Go(func() {
+		parseLinks(baseURL, linksChan)
+	})
 
 	wg.Wait()
 	close(linksChan)
